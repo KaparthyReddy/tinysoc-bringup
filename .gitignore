@@ -1,0 +1,10 @@
+build/
+obj_dir/
+*.vcd
+*.fst
+*.hex
+*.elf
+*.bin
+*.o
+*.log
+__pycache__/
