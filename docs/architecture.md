@@ -66,3 +66,10 @@ word; the master selects bytes/halfwords.
 - Active-low asynchronous reset `rst_n`, single clock `clk`.
 - Register files are not reset (like real silicon); `crt0.S` zeroes them.
 - Package files compile first: `soc_pkg.sv`, then `rv32_pkg.sv`.
+
+## Peripheral access rule
+
+All peripherals are word-access: firmware must use 32-bit loads/stores
+(`volatile uint32_t *`). Reads of undefined offsets return 0 and writes to
+them are ignored. Only the boot ROM (writes) and unmapped addresses return a
+bus error.
