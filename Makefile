@@ -97,7 +97,7 @@ vcd: $(SIM_EXE) fw ; $(SIM_EXE) +BOOTROM_INIT=$(FW)/bootrom.hex +SRAM_INIT=$(FW)
 regress: $(SIM_EXE) fw ; $(PYTHON) scripts/run_tests.py $(ARGS)
 
 # ---------------- block-level SystemVerilog benches ----------------
-sv: ; verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style --top-module $(B) --Mdir $(BUILD)/sv/$(B) -o $(B) $(SV_COMMON) $(SV_DUT_$(B)) tb/sv/$(B).sv && $(BUILD)/sv/$(B)/$(B)
+sv: ; mkdir -p $(BUILD)/sv && verilator --binary --timing -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD --top-module $(B) --Mdir $(BUILD)/sv/$(B) -o $(B) $(SV_COMMON) $(SV_DUT_$(B)) tb/sv/$(B).sv && $(BUILD)/sv/$(B)/$(B)
 sv-all: ; for b in iommu_tb dma_tb intc_tb; do $(MAKE) --no-print-directory sv B=$$b || exit 1; done
 
 clean: ; rm -rf $(BUILD)
