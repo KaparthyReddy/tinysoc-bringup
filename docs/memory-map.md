@@ -121,3 +121,17 @@ A PTE with V=1 and R=W=X=0 points to the next level. A level-1 leaf is a
 | 0x10 | TEST_RESULT | W      | write `1` = PASS; any other value `v` = FAIL with code `v >> 1`. Sim and FPGA treat any non-zero write as end of test. |
 | 0x14 | RESET_CAUSE | R      | [0] power-on |
 | 0x18 | CLK_HZ      | R      | core clock frequency in Hz |
+
+## Implementation notes
+
+- **IOMMU address widths:** the SoC has a 32-bit physical address space, so the
+  IOMMU uses PTE bits `[29:10]` (20-bit PPN) and `PTBR[19:0]`. Upper PPN bits are ignored.
+- **IOMMU faults:** the first fault is latched and later faults are dropped
+  until software clears `STATUS.FAULT_VALID`. The faulting DMA transfer ends
+  with `DMA.STATUS.ERROR` and `ERR_CODE` 1 or 2.
+- **TLB:** 4 entries, fully associative, round-robin replacement. Software must
+  write `FLUSH` after editing page tables.
+- **DMA ABORT:** takes effect at the next word boundary. A started bus access
+  always completes. A transfer stopped by ABORT sets neither DONE nor ERROR.
+- **DMA start:** writing START clears DONE, ERROR and ERR_CODE. A bad
+  length or alignment sets ERROR with code 4 immediately.
