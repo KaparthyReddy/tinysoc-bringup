@@ -1,6 +1,7 @@
 // rtl/mem/sram.sv
 // 64 KiB byte-writable SRAM with a synchronous (BRAM-friendly) port.
 // Every access takes 2 cycles: req seen -> ready one cycle later.
+// Simulation: +SRAM_INIT=<file.hex> preloads the SRAM at run time.
 module sram #(
   parameter int unsigned DEPTH_WORDS = 16384,
   parameter string       INIT_FILE   = ""
@@ -26,6 +27,12 @@ module sram #(
   initial begin
     for (int i = 0; i < DEPTH_WORDS; i++) mem[i] = 32'b0;
     if (INIT_FILE != "") $readmemh(INIT_FILE, mem);
+`ifndef SYNTHESIS
+    begin
+      string f;
+      if ($value$plusargs("SRAM_INIT=%s", f)) $readmemh(f, mem);
+    end
+`endif
   end
 
   wire [AW-1:0] idx = addr[AW+1:2];
