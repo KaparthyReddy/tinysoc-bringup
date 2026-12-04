@@ -201,4 +201,11 @@ module uart
 
   assign irq = (rx_irq_en && rx_valid) || (tx_irq_en && tx_ready);
 
+  `ifdef SIM_CONSOLE
+  // Simulation console: show every accepted TX byte (not in loopback mode).
+  always_ff @(posedge clk) begin
+    if (tx_start && !loopback) $write("%c", wdata[7:0]);
+  end
+`endif
+
 endmodule
