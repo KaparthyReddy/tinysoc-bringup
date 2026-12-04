@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  VERILATOR_VERSION: v5.054
+  CROSS: riscv64-unknown-elf-
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential python3 git autoconf bison flex help2man perl ccache libfl2 libfl-dev \
+            gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
+
+      - name: Restore Verilator
+        id: vcache
+        uses: actions/cache@v4
+        with:
+          path: ~/verilator
+          key: verilator-${{ env.VERILATOR_VERSION }}-ubuntu-24.04
+
+      - name: Build Verilator ${{ env.VERILATOR_VERSION }}
+        if: steps.vcache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "$VERILATOR_VERSION" https://github.com/verilator/verilator.git /tmp/verilator-src
+          cd /tmp/verilator-src
+          autoconf
+          ./configure --prefix="$HOME/verilator"
+          make -j"$(nproc)"
+          make install
+
+      - name: Add Verilator to PATH
+        run: echo "$HOME/verilator/bin" >> "$GITHUB_PATH"
+
+      - name: Tool versions
+        run: |
+          verilator --version
+          ${CROSS}gcc --version | head -1
+
+      - name: Lint RTL
+        run: make lint
+
+      - name: Build firmware
+        run: make fw
+
+      - name: Boot ROM must fit in 4 KiB
+        run: |
+          size=$(${CROSS}size build/fw/bootrom.elf | awk 'NR==2 {print $1 + $2}')
+          echo "boot ROM image: ${size} bytes (limit 4096)"
+          test "$size" -le 4096
+
+      - name: Build simulator
+        run: make sim
+
+      - name: Regression (SRAM boot, UART boot, self-test)
+        run: make regress ARGS="--seeds 1"
+
+      - name: Block-level benches (IOMMU, DMA, INTC)
+        run: make sv-all
+
+      - name: Upload simulation logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-logs
+          path: build/logs
+          if-no-files-found: ignore
